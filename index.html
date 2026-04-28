@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InOut Locker — La Odiada</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  
+  <!-- QRCode.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  
+  <!-- Fuentes -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --a1: #c8ff00;  /* verde lima */
+      --a2: #ff3cac;  /* magenta */
+      --a3: #00d4ff;  /* cyan */
+      --bg: #07070f;  /* fondo oscuro */
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: white;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    
+    h1, h2, h3, .locker-number, .code-display {
+      font-family: 'Syne', sans-serif;
+    }
+    
+    .screen {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      position: relative;
+    }
+    
+    .nfc-pulse {
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--a1) 0%, transparent 70%);
+      animation: pulse 2s ease-in-out infinite;
+      margin: 2rem 0;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { transform: scale(0.8); opacity: 0.5; }
+      50% { transform: scale(1.1); opacity: 1; }
+    }
+    
+    .spinner {
+      width: 60px;
+      height: 60px;
+      border: 4px solid rgba(0, 212, 255, 0.2);
+      border-top-color: var(--a3);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    .btn {
+      min-height: 80px;
+      min-width: 250px;
+      font-size: 1.5rem;
+      font-weight: 700;
+      border-radius: 16px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Syne', sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    
+    .btn-primary {
+      background: var(--a1);
+      color: var(--bg);
+    }
+    
+    .btn-primary:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 40px rgba(200, 255, 0, 0.6);
+    }
+    
+    .btn-secondary {
+      background: transparent;
+      color: var(--a3);
+      border: 2px solid var(--a3);
+    }
+    
+    .btn-secondary:hover {
+      background: var(--a3);
+      color: var(--bg);
+    }
+    
+    .btn-danger {
+      background: var(--a2);
+      color: white;
+    }
+    
+    .locker-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 2px solid var(--a3);
+      border-radius: 20px;
+      padding: 2rem;
+      min-width: 300px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    
+    .locker-card:hover {
+      transform: translateY(-10px);
+      border-color: var(--a1);
+      box-shadow: 0 10px 40px rgba(200, 255, 0, 0.3);
+    }
+    
+    .code-display {
+      font-size: 4rem;
+      letter-spacing: 0.5rem;
+      color: var(--a1);
+      text-shadow: 0 0 20px rgba(200, 255, 0, 0.5);
+      margin: 2rem 0;
+    }
+    
+    .numpad {
+      display: grid;
+      grid-template-columns: repeat(3, 100px);
+      gap: 15px;
+      margin: 2rem 0;
+    }
+    
+    .numpad button {
+      width: 100px;
+      height: 100px;
+      font-size: 2rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.1);
+      border: 2px solid var(--a3);
+      border-radius: 12px;
+      color: white;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .numpad button:hover {
+      background: var(--a3);
+      color: var(--bg);
+      transform: scale(1.1);
+    }
+    
+    .stats {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 1rem 1.5rem;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .hidden {
+      display: none !important;
+    }
+    
+    #qrcode {
+      margin: 2rem 0;
+      padding: 1rem;
+      background: white;
+      border-radius: 12px;
+      display: inline-block;
+    }
+    
+    .countdown {
+      font-size: 3rem;
+      color: var(--a2);
+      font-weight: 800;
+      margin: 1rem 0;
+    }
+    
+    .success-icon {
+      font-size: 6rem;
+      animation: bounce 1s ease-in-out;
+    }
+    
+    @keyframes bounce {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.2); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ============================================ -->
+<!-- PANTALLA ÚNICA - Estados dinámicos -->
+<!-- ============================================ -->
+
+<div id="app" class="screen">
+  
+  <!-- HEADER fijo -->
+  <div style="position: absolute; top: 30px; left: 50%; transform: translateX(-50%); text-align: center;">
+    <h1 style="font-size: 3rem; color: var(--a1); text-shadow: 0 0 30px rgba(200,255,0,0.5);">
+      🔓 TAQUILLAS LA ODIADA
+    </h1>
+    <p style="color: var(--a3); font-size: 1.2rem; margin-top: 0.5rem;">
+      by InOut Media
+    </p>
+  </div>
+
+  <!-- CONTENIDO DINÁMICO -->
+  <div id="content" style="margin-top: 150px; text-align: center;">
+    <!-- Aquí se inyecta el contenido según el estado -->
+  </div>
+
+  <!-- STATS fijas -->
+  <div class="stats">
+    <div>Disponibles: <strong id="statAvailable">--</strong></div>
+    <div>Ocupadas: <strong id="statOccupied">--</strong></div>
+  </div>
+
+</div>
+
+<!-- ============================================ -->
+<!-- JAVASCRIPT -->
+<!-- ============================================ -->
+
+<script>
+// ============================================
+// CONFIGURACIÓN
+// ============================================
+const CONFIG = {
+  SUPABASE_URL: 'https://raoxkjnwrccoxjcipfpv.supabase.co',
+  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJhb3hram53cmNjb3hqY2lwZnB2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzI3MTY5NDMsImV4cCI6MjA0ODI5Mjk0M30.sb_publishable__-K1pC4bOJHRf8JQ__OOzg_jqLxlGla',
+  KIOSK_ID: 'kiosk-locker-01',
+  IDLE_TIMEOUT: 15000, // 15 segundos de inactividad vuelve a idle
+  DOOR_OPEN_TIME: 30000, // 30 segundos con puerta abierta
+  AUTO_REFRESH_HOUR: 4, // auto-refresh a las 4:00 AM
+};
+
+// Inicializar Supabase
+const _sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+
+// ============================================
+// ESTADO GLOBAL
+// ============================================
+let STATE = {
+  current: 'idle',
+  wristband: null,
+  selectedLocker: null,
+  enteredCode: '',
+  rental: null,
+  idleTimer: null,
+  doorTimer: null,
+};
+
+// ============================================
+// MÁQUINA DE ESTADOS
+// ============================================
+const STATES = {
+  
+  // ESTADO 1: IDLE (reposo)
+  idle: () => `
+    <div class="nfc-pulse"></div>
+    <h2 style="font-size: 2.5rem; margin-bottom: 1rem;">ACERCA TU PULSERA</h2>
+    <p style="font-size: 1.3rem; color: rgba(255,255,255,0.7); max-width: 600px;">
+      • Alquilar una taquilla (3€ - 5€)<br>
+      • Recoger tus cosas (con código del ticket)
+    </p>
+  `,
+  
+  // ESTADO 2: PULSERA DETECTADA
+  wristbandDetected: () => `
+    <div style="background: rgba(0,212,255,0.1); border: 2px solid var(--a3); border-radius: 20px; padding: 2rem; margin-bottom: 2rem;">
+      <h2 style="font-size: 2rem; color: var(--a3);">👤 ${STATE.wristband.holder_name || 'Usuario'}</h2>
+      <p style="font-size: 1.2rem; margin-top: 0.5rem; color: rgba(255,255,255,0.6);">UID: ${STATE.wristband.uid}</p>
+      <p style="font-size: 2.5rem; font-weight: 800; color: var(--a1); margin-top: 1rem;">💰 ${STATE.wristband.balance.toFixed(2)}€</p>
+    </div>
+    
+    <h3 style="font-size: 1.8rem; margin-bottom: 2rem;">¿Qué deseas hacer?</h3>
+    
+    <div style="display: flex; gap: 2rem; flex-wrap: wrap; justify-content: center;">
+      <button class="btn btn-primary" onclick="goToRent()">
+        ALQUILAR TAQUILLA
+      </button>
+      <button class="btn btn-secondary" onclick="goToPickup()">
+        TENGO UN CÓDIGO
+      </button>
+    </div>
+    
+    <button class="btn btn-danger" onclick="resetToIdle()" style="margin-top: 2rem; min-width: 200px; min-height: 60px; font-size: 1.2rem;">
+      ← CANCELAR
+    </button>
+  `,
+  
+  // ESTADO 3: SELECCIONAR TAMAÑO DE TAQUILLA
+  selectSize: () => `
+    <h2 style="font-size: 2.5rem; margin-bottom: 3rem;">Elige el tamaño</h2>
+    
+    <div style="display: flex; gap: 3rem; flex-wrap: wrap; justify-content: center;">
+      <div class="locker-card" onclick="selectLocker('small', 3.00)">
+        <div style="font-size: 4rem; margin-bottom: 1rem;">📦</div>
+        <h3 style="font-size: 2rem; color: var(--a1); margin-bottom: 0.5rem;">PEQUEÑA</h3>
+        <p style="color: rgba(255,255,255,0.6); margin-bottom: 1rem;">30×30×40 cm</p>
+        <p style="font-size: 2.5rem; font-weight: 800; color: var(--a3);">3.00€</p>
+        <button class="btn btn-primary" style="margin-top: 1rem; font-size: 1.2rem; min-height: 60px;">
+          ALQUILAR
+        </button>
+      </div>
+      
+      <div class="locker-card" onclick="selectLocker('large', 5.00)">
+        <div style="font-size: 4rem; margin-bottom: 1rem;">📦</div>
+        <h3 style="font-size: 2rem; color: var(--a1); margin-bottom: 0.5rem;">GRANDE</h3>
+        <p style="color: rgba(255,255,255,0.6); margin-bottom: 1rem;">40×50×60 cm</p>
+        <p style="font-size: 2.5rem; font-weight: 800; color: var(--a3);">5.00€</p>
+        <button class="btn btn-primary" style="margin-top: 1rem; font-size: 1.2rem; min-height: 60px;">
+          ALQUILAR
+        </button>
+      </div>
+    </div>
+    
+    <button class="btn btn-danger" onclick="goBack()" style="margin-top: 3rem; min-width: 200px; min-height: 60px; font-size: 1.2rem;">
+      ← VOLVER
+    </button>
+  `,
+  
+  // ESTADO 4: PROCESANDO PAGO
+  processing: () => `
+    <div class="spinner"></div>
+    <h2 style="font-size: 2.5rem; margin-top: 2rem; color: var(--a3);">Procesando pago...</h2>
+    <p style="font-size: 1.5rem; margin-top: 1rem; color: rgba(255,255,255,0.6);">
+      Debitando ${STATE.selectedLocker.price.toFixed(2)}€ de tu pulsera...
+    </p>
+  `,
+  
+  // ESTADO 5: ÉXITO - TAQUILLA ASIGNADA
+  success: () => `
+    <div class="success-icon">✅</div>
+    <h2 style="font-size: 3rem; color: var(--a1); margin: 1rem 0;">¡TAQUILLA ASIGNADA!</h2>
+    
+    <div style="background: rgba(200,255,0,0.1); border: 3px solid var(--a1); border-radius: 20px; padding: 2rem; margin: 2rem 0;">
+      <p style="font-size: 1.5rem; color: rgba(255,255,255,0.7);">🔐 TAQUILLA Nº</p>
+      <p class="locker-number" style="font-size: 5rem; color: var(--a1); font-weight: 800;">${STATE.rental.locker_number}</p>
+      
+      <p style="font-size: 1.5rem; color: rgba(255,255,255,0.7); margin-top: 2rem;">🔑 TU CÓDIGO</p>
+      <p class="code-display">${STATE.rental.rental_code}</p>
+      
+      <div id="qrcode"></div>
+      
+      <p style="font-size: 1.2rem; color: var(--a3); margin-top: 1rem;">
+        📍 ${STATE.rental.location}
+      </p>
+    </div>
+    
+    <p style="font-size: 1.3rem; color: rgba(255,255,255,0.6);">
+      🖨️ Imprimiendo ticket...<br>
+      ⏱️ Válido hasta mañana a las 06:00
+    </p>
+    
+    <p style="font-size: 1.5rem; color: var(--a2); margin-top: 2rem; font-weight: 700;">
+      Volviendo al inicio en <span id="countdown">10</span> segundos...
+    </p>
+  `,
+  
+  // ESTADO 6: INTRODUCIR CÓDIGO
+  enterCode: () => `
+    <h2 style="font-size: 2.5rem; margin-bottom: 2rem;">Introduce el código de tu ticket</h2>
+    
+    <div style="display: flex; gap: 10px; justify-content: center; margin: 2rem 0;">
+      ${[0,1,2,3,4,5].map(i => `
+        <div style="width: 60px; height: 80px; background: rgba(255,255,255,0.1); border: 2px solid var(--a3); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 3rem; font-weight: 800; color: var(--a1);">
+          ${STATE.enteredCode[i] || '·'}
+        </div>
+      `).join('')}
+    </div>
+    
+    <div class="numpad">
+      ${[1,2,3,4,5,6,7,8,9,'←',0,'✓'].map(n => `
+        <button onclick="handleNumpad('${n}')">${n}</button>
+      `).join('')}
+    </div>
+    
+    <button class="btn btn-danger" onclick="goBack()" style="margin-top: 2rem; min-width: 200px; min-height: 60px; font-size: 1.2rem;">
+      ← CANCELAR
+    </button>
+  `,
+  
+  // ESTADO 7: ABRIENDO TAQUILLA
+  opening: () => `
+    <div class="spinner"></div>
+    <h2 style="font-size: 2.5rem; margin-top: 2rem; color: var(--a1);">
+      🔓 ABRIENDO TAQUILLA Nº ${STATE.rental.locker_number}...
+    </h2>
+    <p style="font-size: 1.5rem; margin-top: 1rem; color: rgba(255,255,255,0.6);">
+      Enviando comando RS485 al controlador...
+    </p>
+  `,
+  
+  // ESTADO 8: TAQUILLA ABIERTA
+  opened: () => `
+    <div class="success-icon">✅</div>
+    <h2 style="font-size: 3rem; color: var(--a1); margin: 1rem 0;">¡TAQUILLA ABIERTA!</h2>
+    
+    <div style="background: rgba(200,255,0,0.1); border: 3px solid var(--a1); border-radius: 20px; padding: 2rem; margin: 2rem 0;">
+      <p style="font-size: 1.5rem; color: rgba(255,255,255,0.7);">🔐 TAQUILLA Nº</p>
+      <p class="locker-number" style="font-size: 5rem; color: var(--a1); font-weight: 800;">${STATE.rental.locker_number}</p>
+      <p style="font-size: 1.2rem; color: var(--a3); margin-top: 1rem;">
+        📍 ${STATE.rental.location}
+      </p>
+    </div>
+    
+    <p style="font-size: 1.5rem; color: rgba(255,255,255,0.8); margin-bottom: 1rem;">
+      Recoge tus cosas y cierra la puerta.
+    </p>
+    
+    <p style="font-size: 1.3rem; color: rgba(255,255,255,0.6);">
+      La cerradura se bloqueará automáticamente en:
+    </p>
+    
+    <p class="countdown"><span id="doorCountdown">30</span>s</p>
+    
+    <button class="btn btn-primary" onclick="lockDoorManually()" style="margin-top: 2rem;">
+      YA CERRÉ LA PUERTA
+    </button>
+  `,
+  
+  // ESTADO 9: ERROR
+  error: (message) => `
+    <div style="font-size: 6rem; color: var(--a2);">❌</div>
+    <h2 style="font-size: 2.5rem; color: var(--a2); margin: 2rem 0;">Error</h2>
+    <p style="font-size: 1.5rem; color: rgba(255,255,255,0.8); max-width: 600px;">
+      ${message}
+    </p>
+    <p style="font-size: 1.3rem; color: rgba(255,255,255,0.6); margin-top: 2rem;">
+      Volviendo al inicio en <span id="countdown">5</span> segundos...
+    </p>
+  `,
+};
+
+// ============================================
+// RENDERIZAR ESTADO
+// ============================================
+function render() {
+  const content = document.getElementById('content');
+  const stateFunc = STATES[STATE.current];
+  
+  if (stateFunc) {
+    content.innerHTML = typeof stateFunc === 'function' ? stateFunc() : stateFunc;
+    
+    // Post-render hooks
+    if (STATE.current === 'success') {
+      generateQR(STATE.rental.rental_code);
+      startCountdown(10, resetToIdle);
+      printTicket(STATE.rental);
+    }
+    
+    if (STATE.current === 'opened') {
+      startDoorCountdown(30);
+    }
+    
+    if (STATE.current === 'error') {
+      startCountdown(5, resetToIdle);
+    }
+  }
+  
+  // Actualizar stats
+  updateStats();
+  
+  // Reiniciar timer de inactividad (excepto en estados opened/processing)
+  if (!['opened', 'processing', 'opening'].includes(STATE.current)) {
+    resetIdleTimer();
+  }
+}
+
+// ============================================
+// NAVEGACIÓN
+// ============================================
+function goToRent() {
+  STATE.current = 'selectSize';
+  render();
+}
+
+function goToPickup() {
+  STATE.enteredCode = '';
+  STATE.current = 'enterCode';
+  render();
+}
+
+function goBack() {
+  STATE.current = 'wristbandDetected';
+  render();
+}
+
+function resetToIdle() {
+  STATE.current = 'idle';
+  STATE.wristband = null;
+  STATE.selectedLocker = null;
+  STATE.enteredCode = '';
+  STATE.rental = null;
+  clearTimeout(STATE.idleTimer);
+  clearTimeout(STATE.doorTimer);
+  render();
+}
+
+// ============================================
+// LÓGICA DE ALQUILER
+// ============================================
+async function selectLocker(size, price) {
+  STATE.selectedLocker = { size, price };
+  STATE.current = 'processing';
+  render();
+  
+  try {
+    // 1. Buscar taquilla disponible del tamaño solicitado
+    const { data: locker, error: lockerError } = await _sb
+      .from('lockers')
+      .select('*')
+      .eq('size', size)
+      .eq('status', 'available')
+      .limit(1)
+      .single();
+    
+    if (lockerError || !locker) {
+      throw new Error(`No hay taquillas ${size === 'small' ? 'pequeñas' : 'grandes'} disponibles`);
+    }
+    
+    // 2. Verificar saldo suficiente
+    if (STATE.wristband.balance < price) {
+      throw new Error(`Saldo insuficiente. Necesitas ${price.toFixed(2)}€ pero tienes ${STATE.wristband.balance.toFixed(2)}€`);
+    }
+    
+    // 3. Generar código único
+    const { data: codeData } = await _sb.rpc('generate_locker_code');
+    const rentalCode = codeData;
+    
+    // 4. Debitar saldo de la pulsera
+    const newBalance = STATE.wristband.balance - price;
+    const { error: updateError } = await _sb
+      .from('rfid_wristbands')
+      .update({ balance: newBalance })
+      .eq('id', STATE.wristband.id);
+    
+    if (updateError) throw updateError;
+    
+    // 5. Crear registro de transacción RFID
+    await _sb.from('rfid_transactions').insert({
+      wristband_id: STATE.wristband.id,
+      transaction_type: 'charge',
+      amount: -price,
+      description: `Alquiler taquilla #${locker.locker_number}`,
+      pos_id: CONFIG.KIOSK_ID,
+    });
+    
+    // 6. Crear registro de alquiler
+    const { data: rental, error: rentalError } = await _sb
+      .from('locker_rentals')
+      .insert({
+        locker_id: locker.id,
+        rental_code: rentalCode,
+        wristband_id: STATE.wristband.id,
+        wristband_uid: STATE.wristband.uid,
+        amount_paid: price,
+        kiosk_id: CONFIG.KIOSK_ID,
+      })
+      .select()
+      .single();
+    
+    if (rentalError) throw rentalError;
+    
+    // 7. Marcar taquilla como ocupada
+    await _sb
+      .from('lockers')
+      .update({ status: 'occupied' })
+      .eq('id', locker.id);
+    
+    // 8. Crear log
+    await _sb.from('locker_logs').insert({
+      locker_id: locker.id,
+      rental_id: rental.id,
+      action: 'rental_start',
+      code_used: rentalCode,
+    });
+    
+    // 9. Mostrar éxito
+    STATE.rental = {
+      ...rental,
+      locker_number: locker.locker_number,
+      location: locker.location || 'Planta baja',
+    };
+    STATE.current = 'success';
+    render();
+    
+    console.log('✅ Alquiler completado:', STATE.rental);
+    
+  } catch (error) {
+    console.error('❌ Error en alquiler:', error);
+    STATE.current = 'error';
+    STATES.error = () => STATES.error(error.message);
+    render();
+  }
+}
+
+// ============================================
+// LÓGICA DE RECOGIDA
+// ============================================
+function handleNumpad(key) {
+  if (key === '←') {
+    STATE.enteredCode = STATE.enteredCode.slice(0, -1);
+  } else if (key === '✓') {
+    if (STATE.enteredCode.length === 6) {
+      verifyCodeAndOpen();
+    }
+  } else {
+    if (STATE.enteredCode.length < 6) {
+      STATE.enteredCode += key;
+    }
+  }
+  render();
+}
+
+async function verifyCodeAndOpen() {
+  STATE.current = 'opening';
+  render();
+  
+  try {
+    // 1. Buscar alquiler activo con ese código
+    const { data: rental, error: rentalError } = await _sb
+      .from('locker_rentals')
+      .select(`
+        *,
+        lockers (
+          locker_number,
+          board_address,
+          lock_address,
+          location
+        )
+      `)
+      .eq('rental_code', STATE.enteredCode)
+      .eq('status', 'active')
+      .single();
+    
+    if (rentalError || !rental) {
+      throw new Error('Código inválido o expirado');
+    }
+    
+    // 2. Enviar comando RS485 para abrir
+    await sendRS485Unlock(
+      rental.lockers.board_address,
+      rental.lockers.lock_address
+    );
+    
+    // 3. Registrar log
+    await _sb.from('locker_logs').insert({
+      locker_id: rental.locker_id,
+      rental_id: rental.id,
+      action: 'unlock',
+      code_used: STATE.enteredCode,
+    });
+    
+    // 4. Marcar alquiler como completado
+    await _sb
+      .from('locker_rentals')
+      .update({ 
+        status: 'completed',
+        end_time: new Date().toISOString(),
+      })
+      .eq('id', rental.id);
+    
+    // 5. Liberar taquilla
+    await _sb
+      .from('lockers')
+      .update({ status: 'available' })
+      .eq('id', rental.locker_id);
+    
+    // 6. Mostrar taquilla abierta
+    STATE.rental = {
+      locker_number: rental.lockers.locker_number,
+      location: rental.lockers.location || 'Planta baja',
+    };
+    STATE.current = 'opened';
+    render();
+    
+    console.log('✅ Taquilla abierta:', STATE.rental);
+    
+  } catch (error) {
+    console.error('❌ Error al abrir taquilla:', error);
+    STATE.current = 'error';
+    STATES.error = () => STATES.error(error.message);
+    render();
+  }
+}
+
+// ============================================
+// COMANDOS RS485
+// ============================================
+async function sendRS485Unlock(boardAddress, lockAddress) {
+  // Comando hexadecimal para desbloquear
+  // Formato: 8A [board] [lock] 11 9B (unlock)
+  const command = `8A ${boardAddress.toString(16).padStart(2, '0').toUpperCase()} ${lockAddress.toString(16).padStart(2, '0').toUpperCase()} 11 9B`;
+  
+  console.log('📡 Enviando comando RS485:', command);
+  
+  // TODO: Implementar comunicación real con Raspberry Pi/ESP32
+  // Por ahora simulamos delay
+  await new Promise(resolve => setTimeout(resolve, 1000));
+  
+  return true;
+}
+
+async function sendRS485Lock(boardAddress, lockAddress) {
+  // Comando hexadecimal para bloquear
+  // Formato: 8A [board] [lock] 00 98 (lock)
+  const command = `8A ${boardAddress.toString(16).padStart(2, '0').toUpperCase()} ${lockAddress.toString(16).padStart(2, '0').toUpperCase()} 00 98`;
+  
+  console.log('📡 Enviando comando RS485:', command);
+  
+  await new Promise(resolve => setTimeout(resolve, 500));
+  
+  return true;
+}
+
+// ============================================
+// BLOQUEO MANUAL DE PUERTA
+// ============================================
+async function lockDoorManually() {
+  clearTimeout(STATE.doorTimer);
+  
+  // Aquí enviarías comando RS485 para bloquear
+  console.log('🔒 Bloqueando taquilla manualmente');
+  
+  resetToIdle();
+}
+
+// ============================================
+// NFC BRIDGE (Android App)
+// ============================================
+window.onAndroidNFCScan = async function(uid) {
+  uid = uid.toUpperCase();
+  console.log('📱 NFC detectado:', uid);
+  
+  try {
+    // Buscar pulsera en base de datos
+    const { data: wristband, error } = await _sb
+      .from('rfid_wristbands')
+      .select('*')
+      .eq('uid', uid)
+      .single();
+    
+    if (error || !wristband) {
+      throw new Error('Pulsera no registrada');
+    }
+    
+    STATE.wristband = wristband;
+    STATE.current = 'wristbandDetected';
+    render();
+    
+  } catch (error) {
+    console.error('❌ Error al leer pulsera:', error);
+    STATE.current = 'error';
+    STATES.error = () => STATES.error(error.message);
+    render();
+  }
+};
+
+// Simulación para navegador (desarrollo)
+if (!window.onAndroidNFCScan.isBound) {
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'n' && STATE.current === 'idle') {
+      // Simular escaneo de pulsera de prueba
+      window.onAndroidNFCScan('002589');
+    }
+  });
+}
+
+// ============================================
+// UTILIDADES
+// ============================================
+async function updateStats() {
+  try {
+    const { data: lockers } = await _sb
+      .from('lockers')
+      .select('status');
+    
+    const available = lockers.filter(l => l.status === 'available').length;
+    const occupied = lockers.filter(l => l.status === 'occupied').length;
+    
+    document.getElementById('statAvailable').textContent = available;
+    document.getElementById('statOccupied').textContent = occupied;
+  } catch (error) {
+    console.error('Error actualizando stats:', error);
+  }
+}
+
+function generateQR(text) {
+  const container = document.getElementById('qrcode');
+  if (container) {
+    container.innerHTML = '';
+    new QRCode(container, {
+      text: text,
+      width: 200,
+      height: 200,
+    });
+  }
+}
+
+function startCountdown(seconds, callback) {
+  const countdownEl = document.getElementById('countdown');
+  let remaining = seconds;
+  
+  const interval = setInterval(() => {
+    remaining--;
+    if (countdownEl) countdownEl.textContent = remaining;
+    
+    if (remaining <= 0) {
+      clearInterval(interval);
+      if (callback) callback();
+    }
+  }, 1000);
+}
+
+function startDoorCountdown(seconds) {
+  const countdownEl = document.getElementById('doorCountdown');
+  let remaining = seconds;
+  
+  STATE.doorTimer = setInterval(() => {
+    remaining--;
+    if (countdownEl) countdownEl.textContent = remaining;
+    
+    if (remaining <= 0) {
+      clearInterval(STATE.doorTimer);
+      lockDoorManually();
+    }
+  }, 1000);
+}
+
+function resetIdleTimer() {
+  clearTimeout(STATE.idleTimer);
+  
+  if (STATE.current !== 'idle') {
+    STATE.idleTimer = setTimeout(() => {
+      console.log('⏱️ Timeout de inactividad');
+      resetToIdle();
+    }, CONFIG.IDLE_TIMEOUT);
+  }
+}
+
+async function printTicket(rental) {
+  console.log('🖨️ Imprimiendo ticket:', rental);
+  
+  // Calcular fecha de expiración (mañana a las 06:00)
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(6, 0, 0, 0);
+  const validUntil = tomorrow.toLocaleString('es-ES', { 
+    day: '2-digit', 
+    month: '2-digit', 
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+  
+  const ticketData = {
+    title: 'LA ODIADA',
+    subtitle: 'by InOut Media',
+    locker: rental.locker_number,
+    code: rental.rental_code,
+    location: rental.location,
+    validUntil: validUntil,
+    timestamp: new Date().toLocaleString('es-ES', {
+      day: '2-digit',
+      month: '2-digit', 
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    }),
+    amount: rental.amount_paid.toFixed(2),
+  };
+  
+  console.log('📄 Datos del ticket:', ticketData);
+  
+  // TODO: Enviar a impresora térmica vía HTTP o USB
+  // Formato para impresora HZTZ HZ-8360 (80mm, ESC/POS)
+  
+  const escPosCommands = generateESCPOS(ticketData);
+  
+  // Opción A: Enviar por red (si la impresora tiene WiFi/LAN)
+  // await fetch('http://192.168.1.100:9100/print', {
+  //   method: 'POST',
+  //   body: escPosCommands
+  // });
+  
+  // Opción B: Enviar vía WebUSB (Chrome/Edge)
+  // const device = await navigator.usb.requestDevice({ filters: [] });
+  // await device.open();
+  // await device.selectConfiguration(1);
+  // await device.claimInterface(0);
+  // await device.transferOut(1, escPosCommands);
+  
+  // Por ahora: mostrar en consola
+  console.log('🖨️ ESC/POS generado:', escPosCommands);
+}
+
+function generateESCPOS(data) {
+  // Comandos ESC/POS para ticket térmico de ~10cm
+  const ESC = '\x1B';
+  const GS = '\x1D';
+  
+  let ticket = '';
+  
+  // Inicializar impresora
+  ticket += ESC + '@'; // Reset
+  
+  // Logo/Header (centrado, doble altura)
+  ticket += ESC + 'a' + '\x01'; // Centrar
+  ticket += ESC + '!' + '\x30'; // Doble altura + ancho
+  ticket += data.title + '\n';
+  
+  // Subtítulo (normal, centrado)
+  ticket += ESC + '!' + '\x00'; // Tamaño normal
+  ticket += data.subtitle + '\n';
+  ticket += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
+  
+  // TAQUILLA (muy grande)
+  ticket += ESC + '!' + '\x38'; // Triple tamaño
+  ticket += 'TAQUILLA\n';
+  ticket += 'Nº ' + String(data.locker).padStart(2, '0') + '\n';
+  
+  ticket += ESC + '!' + '\x00'; // Tamaño normal
+  ticket += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
+  
+  // CÓDIGO (muy importante, grande)
+  ticket += ESC + '!' + '\x20'; // Doble altura
+  ticket += 'CÓDIGO:\n';
+  ticket += ESC + '!' + '\x38'; // Triple tamaño
+  ticket += data.code + '\n';
+  
+  ticket += ESC + '!' + '\x00'; // Tamaño normal
+  ticket += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n';
+  
+  // QR Code (centrado)
+  // Generar QR con el código
+  const qrSize = 6; // Tamaño módulo QR (3-8)
+  ticket += GS + 'k' + '\x51'; // Seleccionar QR
+  ticket += String.fromCharCode(data.code.length); // Longitud
+  ticket += data.code; // Datos
+  ticket += '\n\n';
+  
+  // Ubicación
+  ticket += ESC + 'a' + '\x00'; // Alinear izquierda
+  ticket += 'Ubicación: ' + data.location + '\n';
+  
+  // Válido hasta
+  ticket += 'Válido hasta:\n';
+  ticket += ESC + '!' + '\x10'; // Negrita
+  ticket += data.validUntil + '\n';
+  
+  ticket += ESC + '!' + '\x00'; // Normal
+  ticket += '\n';
+  
+  // Info adicional
+  ticket += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
+  ticket += 'Importe: ' + data.amount + '€\n';
+  ticket += 'Fecha: ' + data.timestamp + '\n';
+  ticket += '\n';
+  
+  // Footer
+  ticket += ESC + 'a' + '\x01'; // Centrar
+  ticket += 'Guarda este ticket\n';
+  ticket += 'para recoger tus cosas\n\n';
+  ticket += '¡Disfruta La Odiada!\n';
+  ticket += 'www.inoutmedia.com\n';
+  
+  // Alimentar papel y cortar
+  ticket += '\n\n\n';
+  ticket += GS + 'V' + '\x42' + '\x00'; // Corte parcial
+  
+  return new TextEncoder().encode(ticket);
+}
+
+// ============================================
+// AUTO-REFRESH DIARIO
+// ============================================
+function checkAutoRefresh() {
+  const now = new Date();
+  if (now.getHours() === CONFIG.AUTO_REFRESH_HOUR && now.getMinutes() === 0) {
+    console.log('🔄 Auto-refresh programado');
+    location.reload();
+  }
+}
+setInterval(checkAutoRefresh, 60000); // cada minuto
+
+// ============================================
+// INICIALIZACIÓN
+// ============================================
+async function init() {
+  console.log('🚀 InOut Locker inicializado');
+  console.log('📍 Kiosk ID:', CONFIG.KIOSK_ID);
+  
+  // Renderizar estado inicial
+  STATE.current = 'idle';
+  render();
+  
+  // Actualizar stats cada 10 segundos
+  setInterval(updateStats, 10000);
+  
+  console.log('💡 Tip: Presiona "n" en desarrollo para simular NFC');
+}
+
+// Iniciar cuando cargue el DOM
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+</script>
+
+</body>
+</html>
